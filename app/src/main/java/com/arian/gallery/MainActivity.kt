@@ -46,6 +46,7 @@ import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 private val Night = Color(0xFF090A12)
 private val TextMain = Color(0xFFF8F3FF)
@@ -158,7 +159,14 @@ private fun GalleryHome() {
                                 Text("${visible.size} items · private gallery", color = TextSoft, fontSize = 12.sp)
                             }
                             IconButton(onClick = { search = !search; query = "" }) { Icon(Icons.Default.Search, null, tint = TextMain) }
-                            IconButton(onClick = { kotlinx.coroutines.MainScope().launch { runCatching { refresh() } } }) { Icon(Icons.Default.Refresh, null, tint = TextMain) }
+                            if (selected.isNotEmpty()) {
+                                IconButton(onClick = {
+                                    val chosen = media.filter { it.uri.toString() in selected }
+                                    val share = Intent(Intent.ACTION_SEND_MULTIPLE).apply { type = "*/*"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(chosen.map { it.uri })); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                                    runCatching { context.startActivity(Intent.createChooser(share, "Share selected")) }
+                                }) { Icon(Icons.Default.Share, null, tint = TextMain) }
+                                IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Default.Close, null, tint = TextMain) }
+                            } else IconButton(onClick = { kotlinx.coroutines.MainScope().launch { runCatching { refresh() } } }) { Icon(Icons.Default.Refresh, null, tint = TextMain) }
                         }
                         if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search photos, videos and albums") }, singleLine = true, shape = RoundedCornerShape(18.dp))
                         if (album != null) TextButton(onClick = { album = null; tab = 0 }) { Icon(Icons.Default.ArrowBack, null); Text("All pictures") }
