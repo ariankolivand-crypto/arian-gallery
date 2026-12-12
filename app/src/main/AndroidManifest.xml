@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:hardwareAccelerated="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Arian Gallery" android:allowBackup="false">
+    <application android:icon="@drawable/arian_gallery_icon" android:roundIcon="@drawable/arian_gallery_icon" android:hardwareAccelerated="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Arian Gallery" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
