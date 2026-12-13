@@ -1,4 +1,4 @@
-name: Build Arian Gallery V10 Native APK
+name: Build Arian Gallery V11 Compose APK
 on:
   workflow_dispatch:
   push:
@@ -24,21 +24,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build native APK
-        working-directory: ArianGalleryV9-Android
+      - name: Build redesigned Compose APK
         run: gradle assembleDebug
       - name: Verify APK
-        run: test -s ArianGalleryV9-Android/app/build/outputs/apk/debug/app-debug.apk
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Arian-Gallery-V10-Native-APK
-          path: ArianGalleryV9-Android/app/build/outputs/apk/debug/app-debug.apk
+          name: Arian-Gallery-V11-Redesigned-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v10.0-build-${{ github.run_number }}
-          name: Arian Gallery V10.0 (build ${{ github.run_number }})
+          tag_name: v11.0-build-${{ github.run_number }}
+          name: Arian Gallery V11.0 (build ${{ github.run_number }})
           files: ArianGalleryV9-Android/app/build/outputs/apk/debug/app-debug.apk
           prerelease: true
           generate_release_notes: true
