@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [ arian-gallery-v10-native ]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,3 +34,11 @@ jobs:
           name: Arian-Gallery-V10-Native-APK
           path: ArianGalleryV9-Android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v10.0-build-${{ github.run_number }}
+          name: Arian Gallery V10.0 (build ${{ github.run_number }})
+          files: ArianGalleryV9-Android/app/build/outputs/apk/debug/app-debug.apk
+          prerelease: true
+          generate_release_notes: true
