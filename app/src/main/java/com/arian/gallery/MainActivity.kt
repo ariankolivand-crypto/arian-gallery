@@ -174,7 +174,7 @@ private fun GalleryHome() {
                             IconButton(onClick = { search = !search; query = "" }) { Icon(Icons.Default.Search, null, tint = TextMain) }
                             if (selectionMode || selected.isNotEmpty()) {
                                 Text("${selected.size}", color = Violet, fontWeight = FontWeight.Bold)
-                                IconButton(onClick = { selected = if (selected.size == visible.size) emptySet() else visible.map { it.uri.toString() }.toSet() }) { Icon(Icons.Default.SelectAll, null, tint = TextMain) }
+                                IconButton(onClick = { val allVisible = visible.map { it.uri.toString() }.toSet(); selected = if (allVisible.isNotEmpty() && selected.containsAll(allVisible)) emptySet() else allVisible }) { Icon(Icons.Default.SelectAll, null, tint = TextMain) }
                                 IconButton(onClick = {
                                     val chosen = media.filter { it.uri.toString() in selected }
                                     val share = Intent(Intent.ACTION_SEND_MULTIPLE).apply { type = "*/*"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(chosen.map { it.uri })); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -184,7 +184,7 @@ private fun GalleryHome() {
                             } else {
                                 if (tab == 0) IconButton(onClick = { selectionMode = true; selected = emptySet() }) { Icon(Icons.Default.Checklist, null, tint = TextMain) }
                                 IconButton(onClick = { sortOldest = !sortOldest }) { Icon(Icons.Default.Sort, null, tint = TextMain) }
-                                IconButton(onClick = { kotlinx.coroutines.MainScope().launch { runCatching { refresh() } } }) { Icon(Icons.Default.Refresh, null, tint = TextMain) }
+                                IconButton(onClick = { scope.launch { runCatching { refresh() } } }) { Icon(Icons.Default.Refresh, null, tint = TextMain) }
                             }
                         }
                         if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().animateContentSize(), placeholder = { Text("Search photos, videos and albums") }, singleLine = true, shape = RoundedCornerShape(22.dp))
