@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,24 +63,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        enableImmersiveMode()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent { GalleryHome() }
-    }
-
-    private fun enableImmersiveMode() {
-        window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                or View.SYSTEM_UI_FLAG_FULLSCREEN
-                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            )
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) enableImmersiveMode()
     }
 }
 
@@ -103,6 +88,8 @@ private fun GalleryHome() {
     var favorites by remember { mutableStateOf(context.getSharedPreferences("arian_gallery", 0).getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var videosOnly by remember { mutableStateOf(false) }
+    var photosOnly by remember { mutableStateOf(false) }
+    var sortOldest by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var infoItem by remember { mutableStateOf<Media?>(null) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { allowed = hasAccess() }
@@ -135,8 +122,9 @@ private fun GalleryHome() {
         (album == null || it.album == album) &&
         (!favoritesOnly || it.uri.toString() in favorites) &&
         (!videosOnly || it.video) &&
+        (!photosOnly || !it.video) &&
         (query.isBlank() || it.name.contains(query, true) || it.album.contains(query, true))
-    }
+    }.let { if (sortOldest) it.reversed() else it }
     fun toggleFavorite(item: Media) {
         favorites = if (item.uri.toString() in favorites) favorites - item.uri.toString() else favorites + item.uri.toString()
         context.getSharedPreferences("arian_gallery", 0).edit().putStringSet("favorites", favorites).apply()
@@ -170,7 +158,7 @@ private fun GalleryHome() {
             Scaffold(
                 containerColor = Night,
                 topBar = {
-                    Column(Modifier.fillMaxWidth().background(Night).padding(horizontal = 18.dp, vertical = 10.dp)) {
+                    Column(Modifier.fillMaxWidth().background(Night).statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(if (album != null) album!! else listOf("Arian Gallery", "Albums", "Collections", "Menu")[tab], color = TextMain, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -178,24 +166,35 @@ private fun GalleryHome() {
                             }
                             IconButton(onClick = { search = !search; query = "" }) { Icon(Icons.Default.Search, null, tint = TextMain) }
                             if (selected.isNotEmpty()) {
+                                Text("${selected.size}", color = Violet, fontWeight = FontWeight.Bold)
+                                IconButton(onClick = { selected = visible.map { it.uri.toString() }.toSet() }) { Icon(Icons.Default.SelectAll, null, tint = TextMain) }
                                 IconButton(onClick = {
                                     val chosen = media.filter { it.uri.toString() in selected }
                                     val share = Intent(Intent.ACTION_SEND_MULTIPLE).apply { type = "*/*"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(chosen.map { it.uri })); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                                     runCatching { context.startActivity(Intent.createChooser(share, "Share selected")) }
                                 }) { Icon(Icons.Default.Share, null, tint = TextMain) }
                                 IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Default.Close, null, tint = TextMain) }
-                            } else IconButton(onClick = { kotlinx.coroutines.MainScope().launch { runCatching { refresh() } } }) { Icon(Icons.Default.Refresh, null, tint = TextMain) }
+                            } else {
+                                IconButton(onClick = { sortOldest = !sortOldest }) { Icon(Icons.Default.Sort, null, tint = TextMain) }
+                                IconButton(onClick = { kotlinx.coroutines.MainScope().launch { runCatching { refresh() } } }) { Icon(Icons.Default.Refresh, null, tint = TextMain) }
+                            }
                         }
-                        if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search photos, videos and albums") }, singleLine = true, shape = RoundedCornerShape(18.dp))
+                        if (search) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search photos, videos and albums") }, singleLine = true, shape = RoundedCornerShape(22.dp))
                         if (album != null) TextButton(onClick = { album = null; tab = 0 }) { Icon(Icons.Default.ArrowBack, null); Text("All pictures") }
+                        if (tab == 0) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = !photosOnly && !videosOnly && !favoritesOnly, onClick = { photosOnly = false; videosOnly = false; favoritesOnly = false }, label = { Text("All") })
+                            FilterChip(selected = photosOnly, onClick = { photosOnly = true; videosOnly = false; favoritesOnly = false }, label = { Text("Photos") })
+                            FilterChip(selected = videosOnly, onClick = { videosOnly = true; photosOnly = false; favoritesOnly = false }, label = { Text("Videos") })
+                            FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = !favoritesOnly; photosOnly = false; videosOnly = false }, label = { Text("Favorites") })
+                        }
                     }
                 },
                 bottomBar = {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 9.dp).shadow(22.dp, RoundedCornerShape(34.dp)).clip(RoundedCornerShape(34.dp)).background(GlassBrush).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(34.dp)).padding(5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 15.dp, vertical = 9.dp).shadow(22.dp, RoundedCornerShape(30.dp)).clip(RoundedCornerShape(30.dp)).background(GlassBrush).border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(30.dp)).padding(5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                         val nav = listOf(Triple(Icons.Default.PhotoLibrary, "Pictures", 0), Triple(Icons.Default.Folder, "Albums", 1), Triple(Icons.Default.CollectionsBookmark, "Collections", 2), Triple(Icons.Default.Menu, "Menu", 3))
                         nav.forEach { (icon, label, index) ->
                             val active = tab == index
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(27.dp)).background(if (active) VelvetBrush else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))).clickable { tab = index; album = null; favoritesOnly = false; videosOnly = false; selected = emptySet() }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(27.dp)).background(if (active) VelvetBrush else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))).clickable { tab = index; album = null; favoritesOnly = false; videosOnly = false; photosOnly = false; selected = emptySet() }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(icon, null, tint = if (active) Color.White else Color(0xFFC9C0D4), modifier = Modifier.size(23.dp))
                                 Text(label, color = if (active) Color.White else Color(0xFFC9C0D4), fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                             }
@@ -238,9 +237,9 @@ private fun GalleryHome() {
                         CollectionTile("Select items", "Long-press any thumbnail to select", Icons.Default.CheckCircle) { android.widget.Toast.makeText(context, "Long-press a photo to select multiple items.", android.widget.Toast.LENGTH_LONG).show() }
                     }
                     visible.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { Text("No media found", color = TextSoft) }
-                    else -> LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    else -> LazyVerticalGrid(GridCells.Adaptive(minSize = 112.dp), Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(horizontal = 5.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         items(visible, key = { it.uri.toString() }) { item ->
-                            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).combinedClickable(onClick = { if (selected.isNotEmpty()) selected = if (item.uri.toString() in selected) selected - item.uri.toString() else selected + item.uri.toString() else opened = item }, onLongClick = { selected = selected + item.uri.toString() })) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(0.84f).clip(RoundedCornerShape(15.dp)).combinedClickable(onClick = { if (selected.isNotEmpty()) selected = if (item.uri.toString() in selected) selected - item.uri.toString() else selected + item.uri.toString() else opened = item }, onLongClick = { selected = selected + item.uri.toString() })) {
                                 AsyncImage(item.uri, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 if (item.video) Icon(Icons.Default.PlayCircle, null, tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp))
                                 if (item.uri.toString() in favorites) Icon(Icons.Default.Favorite, null, tint = Color(0xFFFF91B8), modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(16.dp))
