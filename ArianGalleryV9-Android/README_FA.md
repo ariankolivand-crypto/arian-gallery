@@ -1,5 +1,7 @@
 # Arian Gallery V10 Native
 
+Version code: 10 / version name: 10.0
+
 این نسخه دیگر پوسته WebView نیست؛ رابط اصلی با Activity بومی اندروید ساخته شده است.
 
 ## امکانات پیاده‌سازی‌شده
