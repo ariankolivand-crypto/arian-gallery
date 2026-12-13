@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.*
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -78,7 +79,7 @@ class MainActivity : FragmentActivity() {
         head.addView(counter)
         root.addView(head)
         search = EditText(this).apply {
-            hint = "جست‌وجوی عکس و ویدئو"; textSize = 14f; singleLine = true
+            hint = "جست‌وجوی عکس و ویدئو"; textSize = 14f; setSingleLine(true)
             setPadding(dp(14), 0, dp(14), 0); background = rounded(Color.WHITE, 16)
         }
         root.addView(search, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin=dp(8); bottomMargin=dp(8) })
@@ -253,7 +254,7 @@ class MainActivity : FragmentActivity() {
         })
         val info=BiometricPrompt.PromptInfo.Builder().setTitle("آلبوم خصوصی Arian")
             .setSubtitle("برای مشاهده فایل‌های رمزگذاری‌شده هویت خود را تأیید کن")
-            .setAllowedAuthenticators(BiometricPrompt.AUTHENTICATORS_BIOMETRIC_STRONG or BiometricPrompt.AUTHENTICATORS_DEVICE_CREDENTIAL).build()
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
         prompt.authenticate(info)
     }
 
